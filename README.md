@@ -43,6 +43,25 @@ Replace `<id>` with the id of an existing course.
 | `PATCH /api/courses/:id` | Update the sent fields | `curl -X PATCH http://localhost:3000/api/courses/<id> -H "Content-Type: application/json" -d '{"credits":6}'` |
 | `DELETE /api/courses/:id` | Delete a course | `curl -X DELETE http://localhost:3000/api/courses/<id>` |
 
+## Responses
+
+One record is returned as `{ "data": { ... } }` and a list as
+`{ "count": 2, "data": [ ... ] }`. An error looks like this:
+
+```json
+{ "error": { "status": 400, "message": "Validation failed", "details": ["title is required"] } }
+```
+
+| Status | When |
+|---|---|
+| 200 | Successful read or update |
+| 201 | Course created, with a `Location` header |
+| 204 | Course deleted, empty body |
+| 400 | Invalid JSON or validation error |
+| 404 | Unknown path or course not found |
+| 405 | Method not supported for the path, with an `Allow` header |
+| 500 | Unexpected server error |
+
 ## Project structure
 
 | File | Responsibility |
