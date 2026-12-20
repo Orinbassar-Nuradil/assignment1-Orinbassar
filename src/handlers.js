@@ -10,8 +10,7 @@ const API_INFO = {
   resource: 'courses',
   endpoints: [
     'GET /',
-    'GET /api/courses',
-    'GET /api/courses?level=<value>',
+    'GET /api/courses (optional filter: ?level=<value>)',
     'GET /api/courses/:id',
     'POST /api/courses',
     'PUT /api/courses/:id',
