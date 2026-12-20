@@ -18,14 +18,4 @@ async function readAll() {
   }
 }
 
-let queue = Promise.resolve();
-
-// Runs tasks one after another, so two simultaneous requests
-// cannot overwrite each other's changes in the file.
-function runExclusive(task) {
-  const result = queue.then(task);
-  queue = result.catch(() => {});
-  return result;
-}
-
-module.exports = { readAll, writeAll, runExclusive };
+module.exports = { readAll, writeAll };
