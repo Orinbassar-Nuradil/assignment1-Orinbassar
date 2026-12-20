@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { readAll, writeAll } = require('./storage');
+const { readAll, writeAll, runExclusive } = require('./storage');
 const { validateCourse, pickCourseFields } = require('./validate');
 const { HttpError, sendJson, readBody, parseJsonObject } = require('./utils');
 
@@ -40,7 +40,7 @@ function getInfo(req, res) {
 }
 
 async function listCourses(req, res, { query }) {
-  let courses = await readAll();
+  let courses = await runExclusive(readAll);
   const level = query.get('level');
   if (level !== null) {
     courses = courses.filter(
@@ -51,7 +51,7 @@ async function listCourses(req, res, { query }) {
 }
 
 async function getCourse(req, res, { params }) {
-  const courses = await readAll();
+  const courses = await runExclusive(readAll);
   sendJson(res, 200, { data: courses[findCourseIndex(courses, params.id)] });
 }
 
@@ -65,47 +65,57 @@ async function createCourse(req, res) {
     updatedAt: now,
   };
 
-  const courses = await readAll();
-  courses.push(course);
-  await writeAll(courses);
+  await runExclusive(async () => {
+    const courses = await readAll();
+    courses.push(course);
+    await writeAll(courses);
+  });
   sendJson(res, 201, { data: course }, { Location: `/api/courses/${course.id}` });
 }
 
 async function replaceCourse(req, res, { params }) {
   const text = await readBody(req);
-  const courses = await readAll();
-  const index = findCourseIndex(courses, params.id);
-  const fields = parseCourse(text);
 
-  courses[index] = {
-    id: courses[index].id,
-    ...fields,
-    createdAt: courses[index].createdAt,
-    updatedAt: new Date().toISOString(),
-  };
-  await writeAll(courses);
-  sendJson(res, 200, { data: courses[index] });
+  const course = await runExclusive(async () => {
+    const courses = await readAll();
+    const index = findCourseIndex(courses, params.id);
+    const fields = parseCourse(text);
+    courses[index] = {
+      id: courses[index].id,
+      ...fields,
+      createdAt: courses[index].createdAt,
+      updatedAt: new Date().toISOString(),
+    };
+    await writeAll(courses);
+    return courses[index];
+  });
+  sendJson(res, 200, { data: course });
 }
 
 async function updateCourse(req, res, { params }) {
   const text = await readBody(req);
-  const courses = await readAll();
-  const index = findCourseIndex(courses, params.id);
-  const fields = parseCourse(text, { partial: true });
 
-  courses[index] = {
-    ...courses[index],
-    ...fields,
-    updatedAt: new Date().toISOString(),
-  };
-  await writeAll(courses);
-  sendJson(res, 200, { data: courses[index] });
+  const course = await runExclusive(async () => {
+    const courses = await readAll();
+    const index = findCourseIndex(courses, params.id);
+    const fields = parseCourse(text, { partial: true });
+    courses[index] = {
+      ...courses[index],
+      ...fields,
+      updatedAt: new Date().toISOString(),
+    };
+    await writeAll(courses);
+    return courses[index];
+  });
+  sendJson(res, 200, { data: course });
 }
 
 async function deleteCourse(req, res, { params }) {
-  const courses = await readAll();
-  courses.splice(findCourseIndex(courses, params.id), 1);
-  await writeAll(courses);
+  await runExclusive(async () => {
+    const courses = await readAll();
+    courses.splice(findCourseIndex(courses, params.id), 1);
+    await writeAll(courses);
+  });
   res.writeHead(204);
   res.end();
 }
